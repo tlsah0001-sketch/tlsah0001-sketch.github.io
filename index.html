@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>곡성소방서 119 위치 보내기</title>
+<style>
+:root{--red:#d7261e;--ink:#16181b;--sub:#5b6168;--ok:#1f9d6a}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:var(--ink);background:#fff;-webkit-text-size-adjust:100%}
+.top{background:var(--red);color:#fff;text-align:center;padding:22px 16px 18px}
+.top b{display:block;font-size:26px;font-weight:900}.top span{font-size:16px;opacity:.92}
+main{padding:22px 18px 40px;max-width:520px;margin:0 auto;text-align:center}
+.q{font-size:22px;line-height:1.5;margin:6px 0 20px;font-weight:700}
+.big{display:block;width:100%;min-height:170px;border:0;border-radius:26px;background:var(--red);color:#fff;font-size:34px;font-weight:900;line-height:1.3;box-shadow:0 8px 0 #9f1a14;cursor:pointer;text-decoration:none;padding:24px 10px}
+.big:active{transform:translateY(4px);box-shadow:0 4px 0 #9f1a14}
+.big.green{background:var(--ok);box-shadow:0 8px 0 #157450}
+.msg{font-size:20px;line-height:1.55;margin:18px 0}
+.ok{font-size:30px;font-weight:900;color:var(--ok);margin:8px 0}
+.card{background:#f3f4f5;border-radius:16px;padding:16px;margin:16px 0;text-align:left;font-size:18px;line-height:1.7}
+.card b{font-size:22px}
+.err{background:#fde7e5;border-radius:16px;padding:16px;font-size:18px;line-height:1.6;text-align:left}
+.sub{font-size:15px;color:var(--sub);line-height:1.6}
+.btn2{display:inline-block;margin-top:10px;min-height:52px;padding:12px 22px;border-radius:14px;border:2px solid var(--ink);background:#fff;font-size:19px;font-weight:700;color:var(--ink)}
+.size{position:fixed;right:10px;bottom:10px;background:#fff;border:1px solid #ccc;border-radius:12px;padding:8px 12px;font-size:16px}
+body.l .q{font-size:27px}body.l .big{font-size:40px;min-height:200px}body.l .msg{font-size:24px}body.l .card{font-size:22px}
+</style>
+</head>
+<body>
+<div class="top"><b>곡성소방서 119</b><span>구조대가 찾아갈게요</span></div>
+<main id="m"></main>
+<button class="size" id="sz">글자 크게</button>
+<script>
+{
+/* ===== 설정: 상황실에서 위치 문자를 받을 번호 (정해지면 넣기) ===== */
+const SMS_TO = "";            // 예: "01012345678"  비워 두면 문자 대신 화면에 위치를 크게 보여 줌
+/* ================================================================ */
+const m=document.getElementById('m');
+const code=(new URLSearchParams(location.search).get('c')||location.hash.replace('#','')||'').replace(/\D/g,'').slice(0,4);
+let pos=null;
+document.getElementById('sz').onclick=()=>document.body.classList.toggle('l');
+
+function start(){
+  m.innerHTML=`<p class="q">다쳤거나 길을 잃었나요?<br>빨간 버튼을 한 번만 눌러 주세요.</p>
+  <button class="big" id="go">여기 있어요!<br>위치 보내기</button>
+  <p class="sub">휴대폰이 「위치 허용」을 물으면 <b>허용</b>을 눌러 주세요.</p>`;
+  document.getElementById('go').onclick=ask;
+}
+function ask(){
+  if(!navigator.geolocation){fail('이 휴대폰은 위치 기능이 꺼져 있어요.');return;}
+  m.innerHTML=`<p class="q">위치를 찾고 있어요…</p><p class="msg">「허용」을 눌러 주세요.</p>`;
+  navigator.geolocation.getCurrentPosition(got,e=>{
+    if(e.code===1)fail('위치 사용이 「허용 안 함」으로 되어 있어요.');
+    else fail('위치를 찾지 못했어요. 하늘이 보이는 곳으로 조금만 움직여 주세요.');
+  },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+}
+function got(p){
+  pos={lat:p.coords.latitude.toFixed(6),lng:p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy),t:new Date()};
+  const hm=String(pos.t.getHours()).padStart(2,'0')+':'+String(pos.t.getMinutes()).padStart(2,'0');
+  const link=`https://map.kakao.com/link/map/요구조자${code?'('+code+')':''},${pos.lat},${pos.lng}`;
+  const body=`[곡성119 위치]${code?' 코드 '+code:''}\n위도 ${pos.lat}\n경도 ${pos.lng}\n오차 약 ${pos.acc}m / ${hm}\n${link}`;
+  if(SMS_TO){
+    const sep=/iPhone|iPad|iPod/.test(navigator.userAgent)?'&':'?';
+    m.innerHTML=`<p class="ok">✓ 위치를 찾았어요</p>
+    <p class="q">마지막으로 초록 버튼을 누르고<br>문자 화면에서 <b>보내기</b>를 눌러 주세요.</p>
+    <a class="big green" href="sms:${SMS_TO}${sep}body=${encodeURIComponent(body)}">119에 문자 보내기</a>
+    <p class="msg">전화는 끊지 말고<br>그 자리에서 기다려 주세요.</p>`;
+  }else{
+    m.innerHTML=`<p class="ok">✓ 위치를 찾았어요</p>
+    <p class="q">전화 중인 119 대원에게<br>아래 숫자를 불러 주세요.</p>
+    <div class="card">위도 <b>${pos.lat}</b><br>경도 <b>${pos.lng}</b><br><span class="sub">오차 약 ${pos.acc}m · ${hm}</span></div>
+    <button class="btn2" id="cp">위치 복사하기</button>
+    <p class="msg">그 자리에서 기다려 주세요.<br>구조대가 가고 있어요.</p>`;
+    document.getElementById('cp').onclick=async()=>{try{await navigator.clipboard.writeText(body);document.getElementById('cp').textContent='복사했어요'}catch(e){}};
+  }
+}
+function fail(t){
+  m.innerHTML=`<div class="err"><b>${t}</b><br><br>
+  <b>아이폰</b>: 설정 → 개인정보 보호 및 보안 → 위치 서비스 → 켜기<br>
+  <b>갤럭시</b>: 화면 위에서 아래로 내리기 → 「위치」 켜기</div>
+  <button class="big" style="margin-top:18px" id="re">다시 누르기</button>
+  <p class="sub">안 되면 주변에 보이는 <b>노란 위치 표지판 번호</b>를 119에 불러 주세요.</p>`;
+  document.getElementById('re').onclick=ask;
+}
+start();
+}
+</script>
+</body>
+</html>
