@@ -33,7 +33,7 @@ body.l .q{font-size:27px}body.l .big{font-size:40px;min-height:200px}body.l .msg
 <script>
 {
 /* ===== 설정: 상황실에서 위치 문자를 받을 번호 (정해지면 넣기) ===== */
-const SMS_TO = "";            // 예: "01012345678"  비워 두면 문자 대신 화면에 위치를 크게 보여 줌
+const SMS_TO = "01045449104";            // 예: "01012345678"  비워 두면 문자 대신 화면에 위치를 크게 보여 줌
 /* ================================================================ */
 const m=document.getElementById('m');
 const code=(new URLSearchParams(location.search).get('c')||location.hash.replace('#','')||'').replace(/\D/g,'').slice(0,4);
@@ -58,7 +58,8 @@ function got(p){
   pos={lat:p.coords.latitude.toFixed(6),lng:p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy),t:new Date()};
   const hm=String(pos.t.getHours()).padStart(2,'0')+':'+String(pos.t.getMinutes()).padStart(2,'0');
   const link=`https://map.kakao.com/link/map/요구조자${code?'('+code+')':''},${pos.lat},${pos.lng}`;
-  const body=`[곡성119 위치]${code?' 코드 '+code:''}\n위도 ${pos.lat}\n경도 ${pos.lng}\n오차 약 ${pos.acc}m / ${hm}\n${link}`;
+  const board=`https://tlsah0001-sketch.github.io/board.html?lat=${pos.lat}&lng=${pos.lng}&acc=${pos.acc}${code?'&c='+code:''}`;
+  const body=`[곡성119 위치]${code?' 코드 '+code:''}\n위도 ${pos.lat}\n경도 ${pos.lng}\n오차 약 ${pos.acc}m / ${hm}\n상황판: ${board}\n카카오맵: ${link}`;
   if(SMS_TO){
     const sep=/iPhone|iPad|iPod/.test(navigator.userAgent)?'&':'?';
     m.innerHTML=`<p class="ok">✓ 위치를 찾았어요</p>

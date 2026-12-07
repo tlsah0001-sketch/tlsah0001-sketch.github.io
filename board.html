@@ -13,7 +13,7 @@ header b{font-size:22px}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;padding:12px;height:calc(100vh - 62px)}
 @media(max-width:860px){.wrap{grid-template-columns:1fr;height:auto}#map{height:60vh}}
 #map{border-radius:12px;min-height:420px;height:100%}
-.side{display:flex;flex-direction:column;gap:12px;min-height:0}
+.side{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
 .pc{background:#1b2229;border:1px solid #2c353e;border-radius:12px;padding:12px}
 .pc h3{margin:0 0 8px;font-size:15px;color:#9aa3ab}
 textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid #36424d;background:#12171c;color:#fff;font-size:15px;padding:10px}
@@ -23,6 +23,10 @@ ul{list-style:none;margin:0;padding:0;overflow:auto;max-height:40vh}
 li{padding:8px 0;border-bottom:1px solid #2c353e;cursor:pointer;font-size:15px}
 li small{color:#9aa3ab;display:block}
 .err{color:#ff8a84;font-size:14px;min-height:18px;margin-top:6px}
+.guide ol{margin:0;padding-left:20px;font-size:15px;line-height:1.7}
+.guide ol b{color:#ffd166}
+.sms{background:#12171c;border:1px solid #36424d;border-radius:10px;padding:10px;font-size:14px;white-space:pre-wrap;line-height:1.5;margin-top:8px}
+.ok{color:#7bd88f;font-size:14px;margin-left:8px}
 </style>
 </head>
 <body>
@@ -30,6 +34,21 @@ li small{color:#9aa3ab;display:block}
 <div class="wrap">
   <div id="map"></div>
   <div class="side">
+    <div class="pc guide">
+      <h3>운영 개요 (산악사고 위치 확인)</h3>
+      <ol>
+        <li><b>119 신고 접수</b> · 신고자 번호 확인</li>
+        <li>신고자에게 <b>링크 문자</b> 발송</li>
+        <li>신고자가 <b>빨간 버튼 → 허용</b></li>
+        <li>받은 <b>위도·경도</b>를 아래 칸에 입력</li>
+        <li><b>지도에 표시</b> → 출동대에 위치 전파</li>
+      </ol>
+      <div class="sms" id="smsTxt">[곡성소방서 119]
+구조를 위해 위치가 필요합니다.
+아래 주소를 누르고 빨간 버튼을 눌러 주세요.
+https://tlsah0001-sketch.github.io</div>
+      <button class="g" id="cpSms">문자 문안 복사</button><span class="ok" id="cpOk"></span>
+    </div>
     <div class="pc">
       <h3>받은 위치 문자 붙여넣기</h3>
       <textarea id="in" placeholder="신고자가 보낸 [곡성119 위치] 문자를 그대로 붙여넣거나&#10;위도, 경도 숫자만 넣어도 돼요.&#10;예) 35.2818, 127.2920"></textarea>
@@ -66,18 +85,26 @@ function parse(t){
 $('add').onclick=()=>{
   const p=parse($('in').value);$('err').textContent='';
   if(!p){$('err').textContent='위도·경도를 찾지 못했어요. 문자를 그대로 붙여넣어 주세요.';return;}
+  addPoint(p);$('in').value='';
+};
+function addPoint(p){
   const ll=new kakao.maps.LatLng(p.lat,p.lng);
   const mk=new kakao.maps.Marker({position:ll,map});
   if(p.acc){new kakao.maps.Circle({map,center:ll,radius:+p.acc,strokeWeight:2,strokeColor:'#d7261e',strokeOpacity:.8,fillColor:'#d7261e',fillOpacity:.15});}
   const tm=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
   const label=`요구조자${p.code?' '+p.code:''} · ${tm}`;
   new kakao.maps.InfoWindow({content:`<div style="padding:6px 10px;font-size:14px;color:#111">${esc(label)}</div>`}).open(map,mk);
-  items.push({...p,label,ll});map.setLevel(4);map.panTo(ll);render();$('in').value='';
-};
+  items.push({...p,label,ll});map.setLevel(4);map.panTo(ll);render();
+}
+function fromUrl(){
+  const q=new URLSearchParams(location.search);const lat=parseFloat(q.get('lat')),lng=parseFloat(q.get('lng'));
+  if(lat>=33&&lat<=39&&lng>=124&&lng<=132){addPoint({lat,lng,acc:(q.get('acc')||'').replace(/\D/g,''),code:(q.get('c')||'').replace(/\D/g,'').slice(0,4)});}
+}
 $('clr').onclick=()=>location.reload();
+$('cpSms').onclick=async()=>{try{await navigator.clipboard.writeText($('smsTxt').textContent);$('cpOk').textContent='복사했어요'}catch(e){$('cpOk').textContent='길게 눌러 복사해 주세요'}};
 function render(){$('list').innerHTML=items.map((it,i)=>`<li data-i="${i}">${esc(it.label)}<small>${it.lat.toFixed(6)}, ${it.lng.toFixed(6)}${it.acc?' · 오차 약 '+esc(it.acc)+'m':''}</small></li>`).join('');
   [...$('list').children].forEach(li=>li.onclick=()=>{map.setLevel(3);map.panTo(items[+li.dataset.i].ll)});}
-if(window.kakao&&kakao.maps){kakao.maps.load(init);}else{$('map').innerHTML='<p style="padding:20px">카카오 지도를 불러오지 못했어요. 등록한 주소(https://tlsah0001-sketch.github.io)에서 열었는지 확인해 주세요.</p>';}
+if(window.kakao&&kakao.maps){kakao.maps.load(()=>{init();fromUrl();});}else{$('map').innerHTML='<p style="padding:20px">카카오 지도를 불러오지 못했어요. 등록한 주소(https://tlsah0001-sketch.github.io)에서 열었는지 확인해 주세요.</p>';}
 }
 </script>
 </body>
