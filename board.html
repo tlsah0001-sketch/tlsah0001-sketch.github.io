@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>곡성119 위치 상황판</title>
+<link rel="icon" type="image/png" sizes="512x512" href="icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#12171c;color:#e9eef2}
@@ -60,13 +63,18 @@ https://tlsah0001-sketch.github.io</div>
       <h3>표시한 위치 (누르면 이동 · 구조 끝나면 삭제)</h3>
       <ul id="list"></ul>
     </div>
+    <div class="pc">
+      <h3><span style="color:#58a6ff">●</span> 출동 대원 (누르면 이동)</h3>
+      <ul id="crewList"><li style="cursor:default;color:#9aa3ab">공유 중인 대원 없음</li></ul>
+      <button class="g" id="crewClr">대원 위치·이동경로 전체 삭제</button>
+    </div>
   </div>
 </div>
 <!-- 카카오 지도: 등록한 도메인(https://tlsah0001-sketch.github.io)에서만 열림 -->
 <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=00d048417649be79101533fa330d8957&autoload=false"></script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getDatabase,ref,query,orderByChild,onChildAdded,onChildRemoved,remove} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {getDatabase,ref,query,orderByChild,onChildAdded,onChildRemoved,remove,onValue} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,signOut,setPersistence,browserLocalPersistence} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 const FB={apiKey:"AIzaSyAtMQwW1KSaTPAaTugFX-b1GqH849fpMWQ",authDomain:"gokseong119-c1619.firebaseapp.com",databaseURL:"https://gokseong119-c1619-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"gokseong119-c1619",storageBucket:"gokseong119-c1619.firebasestorage.app",messagingSenderId:"438624977144",appId:"1:438624977144:web:422ebf70f5b36ab7b73b0d"};
 {
@@ -131,11 +139,47 @@ function startFb(){
       addPoint({lat:+v.lat,lng:+v.lng,acc:String(v.acc||'').replace(/\D/g,''),code:String(v.code||'').replace(/\D/g,'').slice(0,4),t:v.t,key:ch.key});
       if((v.t||0)>startedAt-5000){beep();flash();}
     },()=>{$('live').textContent='● 이 계정은 상황판 권한이 없습니다';});
-    unsub=()=>{offA();offR();};
+    const offC=onValue(ref(db,'crew'),s=>{crewData=s.val()||{};drawCrew();});
+    const offT=onValue(ref(db,'trails'),s=>{trailData=s.val()||{};drawTrails();});
+    crewDb=db;
+    unsub=()=>{offA();offR();offC();offT();crewData={};trailData={};drawCrew();drawTrails();};
   });
 }
 $('cpSms').onclick=async()=>{try{await navigator.clipboard.writeText($('smsTxt').textContent);$('cpOk').textContent='복사했어요'}catch(e){$('cpOk').textContent='길게 눌러 복사해 주세요'}};
-let dbRef=null;
+let dbRef=null,crewDb=null,crewData={},trailData={};const crewOv={},trailLn={};
+const crewTip=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function ago(t){if(!t)return '';const m=Math.floor((Date.now()-t)/60000);return m<1?'방금':m+'분 전';}
+function drawCrew(){
+  if(!map)return;
+  Object.keys(crewOv).forEach(k=>{if(!crewData[k]){crewOv[k].setMap(null);delete crewOv[k];}});
+  const rows=[];
+  Object.entries(crewData).forEach(([k,v])=>{
+    if(!(v&&v.lat>=33&&v.lat<=39&&v.lng>=124&&v.lng<=132))return;
+    const stale=Date.now()-(v.t||0)>120000;
+    const lab=crewTip(v.name)+(v.car?' · '+crewTip(v.car):'');
+    const html=`<div style="display:flex;flex-direction:column;align-items:center;opacity:${stale?.45:1}"><div style="background:#1f6feb;color:#fff;font-size:13px;font-weight:700;padding:3px 8px;border-radius:8px;white-space:nowrap;margin-bottom:3px">${lab}${stale?' ('+ago(v.t)+')':''}</div><div style="width:16px;height:16px;border-radius:50%;background:#1f6feb;border:3px solid #fff;box-shadow:0 0 0 2px #1f6feb"></div></div>`;
+    const ll=new kakao.maps.LatLng(v.lat,v.lng);
+    if(crewOv[k]){crewOv[k].setPosition(ll);crewOv[k].setContent(html);}
+    else{crewOv[k]=new kakao.maps.CustomOverlay({map,position:ll,content:html,yAnchor:1,zIndex:5});}
+    rows.push({k,v,stale,lab});
+  });
+  rows.sort((a,b)=>String(a.v.name).localeCompare(String(b.v.name),'ko'));
+  $('crewList').innerHTML=rows.length?rows.map(r=>`<li data-k="${r.k}" style="${r.stale?'opacity:.5':''}"><span style="color:#58a6ff">●</span> ${r.lab}${r.v.role?' <small style="display:inline;color:#9aa3ab">'+crewTip(r.v.role)+'</small>':''}<small>${ago(r.v.t)} · 오차 약 ${r.v.acc||'-'}m${r.stale?' · 신호 끊김?':''}</small></li>`).join(''):'<li style="cursor:default;color:#9aa3ab">공유 중인 대원 없음</li>';
+  [...$('crewList').querySelectorAll('li[data-k]')].forEach(li=>li.onclick=()=>{const v=crewData[li.dataset.k];if(v){map.setLevel(3);map.panTo(new kakao.maps.LatLng(v.lat,v.lng));}});
+}
+function drawTrails(){
+  if(!map)return;
+  Object.keys(trailLn).forEach(k=>{if(!trailData[k]){trailLn[k].setMap(null);delete trailLn[k];}});
+  Object.entries(trailData).forEach(([k,pts])=>{
+    const path=Object.values(pts||{}).filter(p=>p&&p.lat).sort((a,b)=>(a.t||0)-(b.t||0)).map(p=>new kakao.maps.LatLng(p.lat,p.lng));
+    if(path.length<2)return;
+    if(trailLn[k])trailLn[k].setPath(path);
+    else trailLn[k]=new kakao.maps.Polyline({map,path,strokeWeight:4,strokeColor:'#1f6feb',strokeOpacity:.7,strokeStyle:'solid'});
+  });
+}
+setInterval(drawCrew,15000);
+$('crewClr').onclick=()=>{if(!crewDb)return;if(!confirm('대원 위치와 이동경로를 모두 지울까요?'))return;
+  Promise.all([remove(ref(crewDb,'crew')),remove(ref(crewDb,'trails'))]).catch(()=>alert('삭제 권한이 없습니다'));};
 function dropKey(k){const i=items.findIndex(x=>x.key===k);if(i<0)return;const it=items[i];it.mk.setMap(null);it.iw.close();if(it.cir)it.cir.setMap(null);items.splice(i,1);render();}
 function render(){$('list').innerHTML=items.map((it,i)=>`<li data-i="${i}">${esc(it.label)}<button class="g del" data-i="${i}" style="float:right;min-height:34px;margin:0;font-size:14px">구조 종료·삭제</button><small>${it.lat.toFixed(6)}, ${it.lng.toFixed(6)}${it.acc?' · 오차 약 '+esc(it.acc)+'m':''}</small></li>`).join('');
   [...$('list').children].forEach(li=>li.onclick=()=>{map.setLevel(3);map.panTo(items[+li.dataset.i].ll)});

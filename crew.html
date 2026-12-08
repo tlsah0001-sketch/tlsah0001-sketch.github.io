@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>곡성119 대원 위치 공유</title>
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--blue:#1f6feb;--ink:#16181b;--sub:#5b6168}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:var(--ink);background:#fff;-webkit-text-size-adjust:100%}
+.top{background:var(--blue);color:#fff;text-align:center;padding:20px 16px 16px}
+.top b{display:block;font-size:24px;font-weight:900}.top span{font-size:15px;opacity:.92}
+main{padding:20px 18px 40px;max-width:520px;margin:0 auto}
+label{display:block;font-size:17px;font-weight:700;margin:14px 0 6px}
+label small{font-weight:400;color:var(--sub)}
+input{width:100%;font-size:20px;padding:14px;border:2px solid #cfd5db;border-radius:14px}
+input:focus{outline:none;border-color:var(--blue)}
+.big{display:block;width:100%;min-height:90px;border:0;border-radius:22px;background:var(--blue);color:#fff;font-size:28px;font-weight:900;margin-top:22px;box-shadow:0 6px 0 #164fa8;cursor:pointer}
+.big.stop{background:#5b6168;box-shadow:0 6px 0 #3b4046}
+.st{background:#eef4ff;border-radius:16px;padding:16px;margin-top:20px;font-size:18px;line-height:1.7}
+.st b{color:var(--blue)}
+.warn{font-size:15px;color:var(--sub);line-height:1.6;margin-top:16px}
+.err{background:#fde7e5;border-radius:14px;padding:14px;margin-top:14px;font-size:16px;line-height:1.6;display:none}
+</style>
+</head>
+<body>
+<div class="top"><b>곡성119 대원 위치 공유</b><span>수색 중에만 켜 주세요</span></div>
+<main>
+  <div id="form">
+    <label>이름 <small>(필수)</small></label>
+    <input id="name" maxlength="20" placeholder="예) 홍길동">
+    <label>자격·직무 <small>(선택)</small></label>
+    <input id="role" maxlength="20" placeholder="예) 구조대원, 구급대원, 의소대">
+    <label>차량 <small>(선택)</small></label>
+    <input id="car" maxlength="20" placeholder="예) 구조공작, 곡성펌프, 도보">
+  </div>
+  <button class="big" id="go">위치 공유 시작</button>
+  <div class="err" id="err"></div>
+  <div class="st" id="st" style="display:none"></div>
+  <p class="warn">※ 화면을 끄거나 다른 앱으로 넘어가면 위치 전송이 멈춥니다. 수색 중에는 이 화면을 켜 둔 채로 휴대해 주세요.<br>※ 수색이 끝나면 반드시 「공유 종료」를 눌러 주세요.</p>
+</main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getDatabase,ref,set,push,remove,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+const FB={apiKey:"AIzaSyAtMQwW1KSaTPAaTugFX-b1GqH849fpMWQ",authDomain:"gokseong119-c1619.firebaseapp.com",databaseURL:"https://gokseong119-c1619-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"gokseong119-c1619",storageBucket:"gokseong119-c1619.firebasestorage.app",messagingSenderId:"438624977144",appId:"1:438624977144:web:422ebf70f5b36ab7b73b0d"};
+const $=id=>document.getElementById(id);
+const db=getDatabase(initializeApp(FB));
+const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let myId=ls.get('crewId');
+if(!myId){const a=new Uint8Array(12);crypto.getRandomValues(a);myId='c'+[...a].map(x=>x.toString(16).padStart(2,'0')).join('');ls.set('crewId',myId);}
+['name','role','car'].forEach(k=>$(k).value=ls.get('crew_'+k));
+let watchId=null,last=null,lastSent=0,wake=null,on=false;
+const clean=s=>s.replace(/[<>]/g,'').trim().slice(0,20);
+async function keepAwake(){try{if('wakeLock' in navigator){wake=await navigator.wakeLock.request('screen');}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(on&&document.visibilityState==='visible')keepAwake();});
+function showErr(t){$('err').style.display=t?'block':'none';$('err').innerHTML=t;}
+function dist(a,b){const R=6371e3,r=Math.PI/180,dl=(b.lat-a.lat)*r,dg=(b.lng-a.lng)*r;const x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(x));}
+function send(p){
+  const rec={name:clean($('name').value),lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy),t:serverTimestamp()};
+  const role=clean($('role').value),car=clean($('car').value);if(role)rec.role=role;if(car)rec.car=car;
+  const now=Date.now();const cur={lat:rec.lat,lng:rec.lng};
+  if(last&&now-lastSent<10000&&dist(last,cur)<20)return;
+  last=cur;lastSent=now;
+  set(ref(db,'crew/'+myId),rec).then(()=>{
+    showErr('');
+    const hm=new Date().toLocaleTimeString('ko-KR',{hour12:false});
+    $('st').innerHTML=`<b>● 공유 중</b><br>${rec.name}${role?' · '+role:''}${car?' · '+car:''}<br>마지막 전송 ${hm}<br>오차 약 ${rec.acc}m`;
+  }).catch(()=>showErr('전송 실패 — 통신 상태를 확인해 주세요. 신호가 잡히면 다시 전송됩니다.'));
+  push(ref(db,'trails/'+myId),{lat:rec.lat,lng:rec.lng,t:serverTimestamp()}).catch(()=>{});
+}
+function start(){
+  const n=clean($('name').value);if(!n){showErr('이름을 입력해 주세요.');$('name').focus();return;}
+  ['name','role','car'].forEach(k=>ls.set('crew_'+k,clean($(k).value)));
+  if(!navigator.geolocation){showErr('이 휴대폰은 위치 기능을 쓸 수 없습니다.');return;}
+  on=true;last=null;lastSent=0;keepAwake();
+  $('form').style.display='none';$('go').textContent='공유 종료';$('go').classList.add('stop');
+  $('st').style.display='block';$('st').innerHTML='<b>위치를 찾는 중…</b><br>「허용」을 눌러 주세요.';
+  watchId=navigator.geolocation.watchPosition(send,e=>{
+    showErr(e.code===1?'위치 사용이 「허용 안 함」으로 되어 있습니다.<br>아이폰: 설정 → 개인정보 보호 및 보안 → 위치 서비스<br>갤럭시: 화면 위에서 내려 「위치」 켜기':'위치를 찾지 못했습니다. 하늘이 보이는 곳으로 이동해 주세요.');
+  },{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+}
+function stop(){
+  on=false;if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;
+  try{wake&&wake.release();}catch(e){}
+  remove(ref(db,'crew/'+myId)).catch(()=>{});
+  $('form').style.display='block';$('go').textContent='위치 공유 시작';$('go').classList.remove('stop');
+  $('st').innerHTML='공유를 종료했습니다. 수고하셨습니다.';
+}
+$('go').onclick=()=>on?stop():start();
+</script>
+</body>
+</html>
