@@ -30,7 +30,11 @@ body.l .q{font-size:27px}body.l .big{font-size:40px;min-height:200px}body.l .msg
 <div class="top"><b>곡성소방서 119</b><span>구조대가 찾아갈게요</span></div>
 <main id="m"></main>
 <button class="size" id="sz">글자 크게</button>
-<script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getDatabase,ref,push,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+const FB={apiKey:"AIzaSyAtMQwW1KSaTPAaTugFX-b1GqH849fpMWQ",authDomain:"gokseong119-c1619.firebaseapp.com",databaseURL:"https://gokseong119-c1619-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"gokseong119-c1619",storageBucket:"gokseong119-c1619.firebasestorage.app",messagingSenderId:"438624977144",appId:"1:438624977144:web:422ebf70f5b36ab7b73b0d"};
+let db=null;try{db=getDatabase(initializeApp(FB));}catch(e){}
 {
 /* ===== 설정: 상황실에서 위치 문자를 받을 번호 (정해지면 넣기) ===== */
 const SMS_TO = "01045449104";            // 예: "01012345678"  비워 두면 문자 대신 화면에 위치를 크게 보여 줌
@@ -60,20 +64,18 @@ function got(p){
   const link=`https://map.kakao.com/link/map/요구조자${code?'('+code+')':''},${pos.lat},${pos.lng}`;
   const board=`https://tlsah0001-sketch.github.io/board.html?lat=${pos.lat}&lng=${pos.lng}&acc=${pos.acc}${code?'&c='+code:''}`;
   const body=`[곡성119 위치]${code?' 코드 '+code:''}\n위도 ${pos.lat}\n경도 ${pos.lng}\n오차 약 ${pos.acc}m / ${hm}\n상황판: ${board}\n카카오맵: ${link}`;
-  if(SMS_TO){
-    const sep=/iPhone|iPad|iPod/.test(navigator.userAgent)?'&':'?';
-    m.innerHTML=`<p class="ok">✓ 위치를 찾았어요</p>
-    <p class="q">마지막으로 초록 버튼을 누르고<br>문자 화면에서 <b>보내기</b>를 눌러 주세요.</p>
-    <a class="big green" href="sms:${SMS_TO}${sep}body=${encodeURIComponent(body)}">119에 문자 보내기</a>
-    <p class="msg">전화는 끊지 말고<br>그 자리에서 기다려 주세요.</p>`;
-  }else{
-    m.innerHTML=`<p class="ok">✓ 위치를 찾았어요</p>
-    <p class="q">전화 중인 119 대원에게<br>아래 숫자를 불러 주세요.</p>
-    <div class="card">위도 <b>${pos.lat}</b><br>경도 <b>${pos.lng}</b><br><span class="sub">오차 약 ${pos.acc}m · ${hm}</span></div>
-    <button class="btn2" id="cp">위치 복사하기</button>
-    <p class="msg">그 자리에서 기다려 주세요.<br>구조대가 가고 있어요.</p>`;
-    document.getElementById('cp').onclick=async()=>{try{await navigator.clipboard.writeText(body);document.getElementById('cp').textContent='복사했어요'}catch(e){}};
-  }
+  const smsBtn=SMS_TO?`<a class="btn2" href="sms:${SMS_TO}${/iPhone|iPad|iPod/.test(navigator.userAgent)?'&':'?'}body=${encodeURIComponent(body)}">문자로도 보내기</a>`:'';
+  m.innerHTML=`<p class="q">위치를 119로 보내고 있어요…</p>`;
+  const done=()=>{m.innerHTML=`<p class="ok">✓ 119에 위치를 보냈어요</p>
+    <p class="msg">전화는 끊지 말고<br>그 자리에서 기다려 주세요.<br>구조대가 가고 있어요.</p>
+    <div class="card">위도 <b>${pos.lat}</b><br>경도 <b>${pos.lng}</b><br><span class="sub">오차 약 ${pos.acc}m · ${hm}</span></div>${smsBtn}`;};
+  const backup=()=>{m.innerHTML=`<p class="ok">✓ 위치를 찾았어요</p>
+    <p class="q">초록 버튼을 누르고<br>문자 화면에서 <b>보내기</b>를 눌러 주세요.</p>
+    ${SMS_TO?`<a class="big green" href="sms:${SMS_TO}${/iPhone|iPad|iPod/.test(navigator.userAgent)?'&':'?'}body=${encodeURIComponent(body)}">119에 문자 보내기</a>`:`<div class="card">위도 <b>${pos.lat}</b><br>경도 <b>${pos.lng}</b></div><p class="msg">전화 중인 119 대원에게 위 숫자를 불러 주세요.</p>`}`;};
+  if(!db){backup();return;}
+  const rec={lat:+pos.lat,lng:+pos.lng,acc:pos.acc,t:serverTimestamp()};if(code)rec.code=code;
+  const to=setTimeout(backup,8000);
+  push(ref(db,'reports'),rec).then(()=>{clearTimeout(to);done();}).catch(()=>{clearTimeout(to);backup();});
 }
 function fail(t){
   m.innerHTML=`<div class="err"><b>${t}</b><br><br>

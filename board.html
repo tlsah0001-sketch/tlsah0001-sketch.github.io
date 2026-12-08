@@ -30,18 +30,19 @@ li small{color:#9aa3ab;display:block}
 </style>
 </head>
 <body>
-<header><b>곡성119 요구조자 위치 상황판</b><span id="clock">--:--:--</span></header>
+<header><b>곡성119 요구조자 위치 상황판</b><span><span id="who" style="font-size:14px;margin-right:12px"></span><button class="g" id="login" style="margin:0 10px 0 0">로그인</button><span id="clock">--:--:--</span></span></header>
+<div id="alarm" style="display:none;position:fixed;inset:0;background:rgba(215,38,30,.35);z-index:9;pointer-events:none"></div>
 <div class="wrap">
   <div id="map"></div>
   <div class="side">
     <div class="pc guide">
-      <h3>운영 개요 (산악사고 위치 확인)</h3>
+      <h3>운영 개요 (산악사고 위치 확인)</h3><p id="live" style="margin:0 0 8px;font-size:15px;color:#ffd166">● 로그인하면 신고 위치가 자동으로 표시됩니다</p>
       <ol>
         <li><b>119 신고 접수</b> · 신고자 번호 확인</li>
         <li>신고자에게 <b>링크 문자</b> 발송</li>
         <li>신고자가 <b>빨간 버튼 → 허용</b></li>
-        <li>받은 <b>위도·경도</b>를 아래 칸에 입력</li>
-        <li><b>지도에 표시</b> → 출동대에 위치 전파</li>
+        <li>상황판에 <b>자동 표시</b>(알림음) → 출동대 전파</li>
+        <li>자동 표시 안 되면 받은 문자를 아래 칸에 붙여넣기</li>
       </ol>
       <div class="sms" id="smsTxt">[곡성소방서 119]
 구조를 위해 위치가 필요합니다.
@@ -56,14 +57,18 @@ https://tlsah0001-sketch.github.io</div>
       <div class="err" id="err"></div>
     </div>
     <div class="pc" style="flex:1;min-height:0">
-      <h3>표시한 위치 (누르면 이동)</h3>
+      <h3>표시한 위치 (누르면 이동 · 구조 끝나면 삭제)</h3>
       <ul id="list"></ul>
     </div>
   </div>
 </div>
 <!-- 카카오 지도: 등록한 도메인(https://tlsah0001-sketch.github.io)에서만 열림 -->
 <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=00d048417649be79101533fa330d8957&autoload=false"></script>
-<script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getDatabase,ref,query,orderByChild,onChildAdded,onChildRemoved,remove} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,signOut,setPersistence,browserLocalPersistence} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+const FB={apiKey:"AIzaSyAtMQwW1KSaTPAaTugFX-b1GqH849fpMWQ",authDomain:"gokseong119-c1619.firebaseapp.com",databaseURL:"https://gokseong119-c1619-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"gokseong119-c1619",storageBucket:"gokseong119-c1619.firebasestorage.app",messagingSenderId:"438624977144",appId:"1:438624977144:web:422ebf70f5b36ab7b73b0d"};
 {
 const $=id=>document.getElementById(id);
 setInterval(()=>{$('clock').textContent=new Date().toLocaleTimeString('ko-KR',{hour12:false})},1000);
@@ -89,22 +94,55 @@ $('add').onclick=()=>{
 };
 function addPoint(p){
   const ll=new kakao.maps.LatLng(p.lat,p.lng);
-  const mk=new kakao.maps.Marker({position:ll,map});
-  if(p.acc){new kakao.maps.Circle({map,center:ll,radius:+p.acc,strokeWeight:2,strokeColor:'#d7261e',strokeOpacity:.8,fillColor:'#d7261e',fillOpacity:.15});}
+  const mk=new kakao.maps.Marker({position:ll,map});let cir=null;
+  if(p.acc){cir=new kakao.maps.Circle({map,center:ll,radius:+p.acc,strokeWeight:2,strokeColor:'#d7261e',strokeOpacity:.8,fillColor:'#d7261e',fillOpacity:.15});}
   const tm=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
-  const label=`요구조자${p.code?' '+p.code:''} · ${tm}`;
-  new kakao.maps.InfoWindow({content:`<div style="padding:6px 10px;font-size:14px;color:#111">${esc(label)}</div>`}).open(map,mk);
-  items.push({...p,label,ll});map.setLevel(4);map.panTo(ll);render();
+  const tm2=p.t?new Date(p.t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):tm;
+  const label=`요구조자${p.code?' '+p.code:''} · ${tm2}`;
+  const iw=new kakao.maps.InfoWindow({content:`<div style="padding:6px 10px;font-size:14px;color:#111">${esc(label)}</div>`});iw.open(map,mk);
+  items.push({...p,label,ll,mk,cir,iw});map.setLevel(4);map.panTo(ll);render();
 }
 function fromUrl(){
   const q=new URLSearchParams(location.search);const lat=parseFloat(q.get('lat')),lng=parseFloat(q.get('lng'));
   if(lat>=33&&lat<=39&&lng>=124&&lng<=132){addPoint({lat,lng,acc:(q.get('acc')||'').replace(/\D/g,''),code:(q.get('c')||'').replace(/\D/g,'').slice(0,4)});}
 }
 $('clr').onclick=()=>location.reload();
+let audioCtx=null;document.addEventListener('click',()=>{try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();}catch(e){}},{once:true});
+function beep(){try{const c=audioCtx||new (window.AudioContext||window.webkitAudioContext)();[0,0.35,0.7].forEach(d=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;o.connect(g);g.connect(c.destination);g.gain.value=.3;o.start(c.currentTime+d);o.stop(c.currentTime+d+.25);});}catch(e){}}
+function flash(){const a=$('alarm');a.style.display='block';setTimeout(()=>a.style.display='none',3000);}
+function startFb(){
+  let app,db,auth;try{app=initializeApp(FB);db=getDatabase(app);auth=getAuth(app);}catch(e){$('live').textContent='● 자동 표시 연결 실패(수동 입력은 사용 가능)';return;}
+  const prov=new GoogleAuthProvider();prov.setCustomParameters({prompt:'select_account'});
+  setPersistence(auth,browserLocalPersistence).catch(()=>{});
+  getRedirectResult(auth).catch(()=>{});
+  $('login').onclick=()=>{if(auth.currentUser){signOut(auth);return;}signInWithPopup(auth,prov).catch(()=>signInWithRedirect(auth,prov));};
+  let unsub=null;const seen=new Set();
+  onAuthStateChanged(auth,async u=>{
+    if(unsub){unsub();unsub=null;}
+    if(!u){$('who').textContent='';$('login').textContent='로그인';$('live').textContent='● 로그인하면 신고 위치가 자동으로 표시됩니다';return;}
+    $('who').textContent=u.email;$('login').textContent='로그아웃';
+    $('live').textContent='● 실시간 연결됨 · 신고 위치가 자동으로 표시됩니다';
+    const startedAt=Date.now();
+    dbRef=k=>ref(db,'reports/'+k);
+    const offR=onChildRemoved(ref(db,'reports'),ch=>dropKey(ch.key));
+    const offA=onChildAdded(query(ref(db,'reports'),orderByChild('t')),ch=>{
+      if(seen.has(ch.key))return;seen.add(ch.key);const v=ch.val();
+      if(!(v.lat>=33&&v.lat<=39&&v.lng>=124&&v.lng<=132))return;
+      addPoint({lat:+v.lat,lng:+v.lng,acc:String(v.acc||'').replace(/\D/g,''),code:String(v.code||'').replace(/\D/g,'').slice(0,4),t:v.t,key:ch.key});
+      if((v.t||0)>startedAt-5000){beep();flash();}
+    },()=>{$('live').textContent='● 이 계정은 상황판 권한이 없습니다';});
+    unsub=()=>{offA();offR();};
+  });
+}
 $('cpSms').onclick=async()=>{try{await navigator.clipboard.writeText($('smsTxt').textContent);$('cpOk').textContent='복사했어요'}catch(e){$('cpOk').textContent='길게 눌러 복사해 주세요'}};
-function render(){$('list').innerHTML=items.map((it,i)=>`<li data-i="${i}">${esc(it.label)}<small>${it.lat.toFixed(6)}, ${it.lng.toFixed(6)}${it.acc?' · 오차 약 '+esc(it.acc)+'m':''}</small></li>`).join('');
-  [...$('list').children].forEach(li=>li.onclick=()=>{map.setLevel(3);map.panTo(items[+li.dataset.i].ll)});}
-if(window.kakao&&kakao.maps){kakao.maps.load(()=>{init();fromUrl();});}else{$('map').innerHTML='<p style="padding:20px">카카오 지도를 불러오지 못했어요. 등록한 주소(https://tlsah0001-sketch.github.io)에서 열었는지 확인해 주세요.</p>';}
+let dbRef=null;
+function dropKey(k){const i=items.findIndex(x=>x.key===k);if(i<0)return;const it=items[i];it.mk.setMap(null);it.iw.close();if(it.cir)it.cir.setMap(null);items.splice(i,1);render();}
+function render(){$('list').innerHTML=items.map((it,i)=>`<li data-i="${i}">${esc(it.label)}<button class="g del" data-i="${i}" style="float:right;min-height:34px;margin:0;font-size:14px">구조 종료·삭제</button><small>${it.lat.toFixed(6)}, ${it.lng.toFixed(6)}${it.acc?' · 오차 약 '+esc(it.acc)+'m':''}</small></li>`).join('');
+  [...$('list').children].forEach(li=>li.onclick=()=>{map.setLevel(3);map.panTo(items[+li.dataset.i].ll)});
+  [...document.querySelectorAll('.del')].forEach(bt=>bt.onclick=ev=>{ev.stopPropagation();const it=items[+bt.dataset.i];
+    if(!it.key){const k='_'+Math.random();it.key=k;dropKey(k);return;}
+    if(dbRef){remove(dbRef(it.key)).catch(()=>alert('삭제 권한이 없습니다'));}});}
+if(window.kakao&&kakao.maps){kakao.maps.load(()=>{init();fromUrl();startFb();});}else{$('map').innerHTML='<p style="padding:20px">카카오 지도를 불러오지 못했어요. 등록한 주소(https://tlsah0001-sketch.github.io)에서 열었는지 확인해 주세요.</p>';}
 }
 </script>
 </body>
