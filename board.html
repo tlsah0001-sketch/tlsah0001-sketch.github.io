@@ -17,7 +17,7 @@ header b{font-size:22px}
 @media(max-width:860px){.wrap{grid-template-columns:1fr;height:auto}#map{height:60vh}}
 #map{border-radius:12px;min-height:420px;height:100%}
 .side{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
-.pc{background:#1b2229;border:1px solid #2c353e;border-radius:12px;padding:12px}
+.pc{flex-shrink:0;background:#1b2229;border:1px solid #2c353e;border-radius:12px;padding:12px}
 .pc h3{margin:0 0 8px;font-size:15px;color:#9aa3ab}
 textarea{width:100%;min-height:110px;border-radius:10px;border:1px solid #36424d;background:#12171c;color:#fff;font-size:15px;padding:10px}
 button{min-height:44px;border-radius:10px;border:0;background:#d7261e;color:#fff;font-size:16px;font-weight:700;padding:0 16px;margin-top:8px;cursor:pointer}
@@ -30,11 +30,49 @@ li small{color:#9aa3ab;display:block}
 .guide ol b{color:#ffd166}
 .sms{background:#12171c;border:1px solid #36424d;border-radius:10px;padding:10px;font-size:14px;white-space:pre-wrap;line-height:1.5;margin-top:8px}
 .ok{color:#7bd88f;font-size:14px;margin-left:8px}
+
+#wxbar{font-size:15px;opacity:.95;margin-left:14px}
+#incView{display:none;position:fixed;inset:62px 0 0 0;z-index:8;background:#12171c;grid-template-columns:420px minmax(0,1fr);gap:12px;padding:12px;overflow:auto}
+#incView .ed{display:flex;flex-direction:column;gap:12px}
+#incView input{width:100%;font-size:15px;padding:9px;border-radius:9px;border:1px solid #36424d;background:#12171c;color:#fff;margin-top:4px}
+#incView .row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+#incView .st{min-height:38px;font-size:14px;padding:0 10px;margin:4px 4px 0 0}
+#incSheet{background:#fff;color:#111;border-radius:12px;padding:22px 26px;font-size:16px;line-height:1.6}
+.sh-title{font-size:26px;font-weight:900;border-left:6px solid #1f3d8a;padding-left:12px}
+.sh-sub{font-size:19px;font-weight:700;color:#1f3d8a;margin:6px 0 10px}
+.sh-box div{font-weight:600}
+.sh-h{background:#2f5aa8;color:#fff;font-weight:800;font-size:18px;text-align:center;padding:6px;margin:14px 0 6px;border-radius:6px}
+.sh-tl{list-style:none;padding:0;margin:0}.sh-tl li{border-bottom:1px solid #e3e6ea;padding:4px 0}.sh-tl b{color:#1f3d8a;margin-right:8px}
+.sh-ev{width:100%;border-collapse:collapse;text-align:center}.sh-ev th,.sh-ev td{border:1px solid #c9d0d8;padding:6px}.sh-ev th{background:#2f5aa8;color:#fff}
+.sh-map{height:300px;margin-top:14px;border-radius:8px;overflow:hidden;border:1px solid #c9d0d8}
+#incSheet .x{background:none;color:#c33;min-height:0;padding:0 4px;margin:0 0 0 6px;font-size:16px}
+@media print{body{background:#fff}header,.wrap,#incView .ed,#alarm,#incSheet .x{display:none!important}#incView{display:block!important;position:static;padding:0;background:#fff}#incSheet{border-radius:0;padding:0}}
 </style>
 </head>
 <body>
-<header><b>곡성119 요구조자 위치 상황판</b><span><span id="who" style="font-size:14px;margin-right:12px"></span><button class="g" id="login" style="margin:0 10px 0 0">로그인</button><span id="clock">--:--:--</span></span></header>
+<header><span><b>곡성119 요구조자 위치 상황판</b><span id="wxbar"></span></span><span><button class="g" id="modeBtn" style="margin:0 10px 0 0">상황 개요</button><span id="who" style="font-size:14px;margin-right:12px"></span><button class="g" id="login" style="margin:0 10px 0 0">로그인</button><span id="clock">--:--:--</span></span></header>
 <div id="alarm" style="display:none;position:fixed;inset:0;background:rgba(215,38,30,.35);z-index:9;pointer-events:none"></div>
+<div id="incView">
+  <div class="ed">
+    <div class="pc"><h3>사고 개요</h3>
+      <input id="i_title" placeholder="사고명 예) 곡성읍 동악산 산악사고">
+      <div class="row"><input id="i_place" placeholder="장소"><input id="i_type" placeholder="유형(산불·산악)"><input id="i_cause" placeholder="원인(추정)"></div>
+      <input id="i_extra" placeholder="추가 동원(헬기·유관기관 등)">
+      <input id="i_result" placeholder="대응 결과 예) 요구조자 1명 구조, 인명피해 없음">
+      <h3 style="margin-top:10px">기상 직접 입력 <small>(자동이 안 될 때만)</small></h3>
+      <div class="row"><input id="w_dir" placeholder="풍향 예) 남동"><input id="w_wsd" placeholder="풍속 m/s"><input id="w_reh" placeholder="습도 %"></div>
+      <button id="i_save">개요 저장</button> <span class="ok" id="i_ok"></span>
+    </div>
+    <div class="pc"><h3>대응 단계 (누르면 시각 자동 기록)</h3><div id="stages"></div></div>
+    <div class="pc"><h3>주요 소방활동 기록 (시각 자동)</h3>
+      <input id="t_txt" placeholder="예) 구조대 현장 도착, 수색 개시"><button id="t_add">기록 추가</button></div>
+    <div class="pc"><h3>대피 현황</h3>
+      <div class="row"><input id="e_name" placeholder="마을명"><input id="e_cnt" type="number" placeholder="인원"><input id="e_place" placeholder="대피 장소"></div>
+      <button id="e_add">대피 추가</button></div>
+    <div class="pc"><button id="i_print">결과 인쇄·PDF 저장</button> <button class="g" id="i_new">새 사고 시작</button></div>
+  </div>
+  <div id="incSheet"></div>
+</div>
 <div class="wrap">
   <div id="map"></div>
   <div class="side">
@@ -59,11 +97,11 @@ https://tlsah0001-sketch.github.io</div>
       <button id="add">지도에 표시</button> <button class="g" id="clr">모두 지우기</button>
       <div class="err" id="err"></div>
     </div>
-    <div class="pc" style="flex:1;min-height:0">
-      <h3>표시한 위치 (누르면 이동 · 구조 끝나면 삭제)</h3>
-      <ul id="list"></ul>
+    <div class="pc" style="flex-shrink:0">
+      <h3><span style="color:#ff5c55">●</span> 요구조자 위치 (누르면 이동 · 구조 끝나면 삭제)</h3>
+      <ul id="list"><li style="cursor:default;color:#9aa3ab">들어온 신고 위치 없음</li></ul>
     </div>
-    <div class="pc">
+    <div class="pc" style="flex-shrink:0">
       <h3><span style="color:#58a6ff">●</span> 출동 대원 (누르면 이동)</h3>
       <ul id="crewList"><li style="cursor:default;color:#9aa3ab">공유 중인 대원 없음</li></ul>
       <button class="g" id="crewClr">대원 위치·이동경로 전체 삭제</button>
@@ -74,7 +112,7 @@ https://tlsah0001-sketch.github.io</div>
 <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=00d048417649be79101533fa330d8957&autoload=false"></script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getDatabase,ref,query,orderByChild,onChildAdded,onChildRemoved,remove,onValue} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {getDatabase,ref,query,orderByChild,onChildAdded,onChildRemoved,remove,onValue,set,push,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,signOut,setPersistence,browserLocalPersistence} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 const FB={apiKey:"AIzaSyAtMQwW1KSaTPAaTugFX-b1GqH849fpMWQ",authDomain:"gokseong119-c1619.firebaseapp.com",databaseURL:"https://gokseong119-c1619-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"gokseong119-c1619",storageBucket:"gokseong119-c1619.firebasestorage.app",messagingSenderId:"438624977144",appId:"1:438624977144:web:422ebf70f5b36ab7b73b0d"};
 {
@@ -141,8 +179,8 @@ function startFb(){
     },()=>{$('live').textContent='● 이 계정은 상황판 권한이 없습니다';});
     const offC=onValue(ref(db,'crew'),s=>{crewData=s.val()||{};drawCrew();});
     const offT=onValue(ref(db,'trails'),s=>{trailData=s.val()||{};drawTrails();});
-    crewDb=db;
-    unsub=()=>{offA();offR();offC();offT();crewData={};trailData={};drawCrew();drawTrails();};
+    crewDb=db;incStart(db);
+    unsub=()=>{offA();offR();offC();offT();incStop();crewData={};trailData={};drawCrew();drawTrails();};
   });
 }
 $('cpSms').onclick=async()=>{try{await navigator.clipboard.writeText($('smsTxt').textContent);$('cpOk').textContent='복사했어요'}catch(e){$('cpOk').textContent='길게 눌러 복사해 주세요'}};
@@ -181,12 +219,95 @@ setInterval(drawCrew,15000);
 $('crewClr').onclick=()=>{if(!crewDb)return;if(!confirm('대원 위치와 이동경로를 모두 지울까요?'))return;
   Promise.all([remove(ref(crewDb,'crew')),remove(ref(crewDb,'trails'))]).catch(()=>alert('삭제 권한이 없습니다'));};
 function dropKey(k){const i=items.findIndex(x=>x.key===k);if(i<0)return;const it=items[i];it.mk.setMap(null);it.iw.close();if(it.cir)it.cir.setMap(null);items.splice(i,1);render();}
-function render(){$('list').innerHTML=items.map((it,i)=>`<li data-i="${i}">${esc(it.label)}<button class="g del" data-i="${i}" style="float:right;min-height:34px;margin:0;font-size:14px">구조 종료·삭제</button><small>${it.lat.toFixed(6)}, ${it.lng.toFixed(6)}${it.acc?' · 오차 약 '+esc(it.acc)+'m':''}</small></li>`).join('');
+function render(){$('list').innerHTML=items.length?'':'<li style="cursor:default;color:#9aa3ab">들어온 신고 위치 없음</li>';if(!items.length)return;$('list').innerHTML=items.map((it,i)=>`<li data-i="${i}">${esc(it.label)}<button class="g del" data-i="${i}" style="float:right;min-height:34px;margin:0;font-size:14px">구조 종료·삭제</button><small>${it.lat.toFixed(6)}, ${it.lng.toFixed(6)}${it.acc?' · 오차 약 '+esc(it.acc)+'m':''}</small></li>`).join('');
   [...$('list').children].forEach(li=>li.onclick=()=>{map.setLevel(3);map.panTo(items[+li.dataset.i].ll)});
   [...document.querySelectorAll('.del')].forEach(bt=>bt.onclick=ev=>{ev.stopPropagation();const it=items[+bt.dataset.i];
     if(!it.key){const k='_'+Math.random();it.key=k;dropKey(k);return;}
     if(dbRef){remove(dbRef(it.key)).catch(()=>alert('삭제 권한이 없습니다'));}});}
-if(window.kakao&&kakao.maps){kakao.maps.load(()=>{init();fromUrl();startFb();});}else{$('map').innerHTML='<p style="padding:20px">카카오 지도를 불러오지 못했어요. 등록한 주소(https://tlsah0001-sketch.github.io)에서 열었는지 확인해 주세요.</p>';}
+/* ===== 소방활동 개요 · 기상 ===== */
+const KMA_KEY='73e04033907dfb142cb531ae253b61ffeb8908dda350a44b55528afbfda629dd';
+let incDb=null,inc={},tl={},ev={},incOff=[];
+const H=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hm=t=>t?new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
+const md=t=>{if(!t)return '';const d=new Date(t);return `${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()}.(${'일월화수목금토'[d.getDay()]})`;};
+function grid(lat,lon){const RE=6371.00877,G=5,S1=30,S2=60,OLON=126,OLAT=38,XO=43,YO=136,D=Math.PI/180,re=RE/G,s1=S1*D,s2=S2*D,olon=OLON*D,olat=OLAT*D;
+  const sn=Math.log(Math.cos(s1)/Math.cos(s2))/Math.log(Math.tan(Math.PI*.25+s2*.5)/Math.tan(Math.PI*.25+s1*.5));
+  const sf=Math.pow(Math.tan(Math.PI*.25+s1*.5),sn)*Math.cos(s1)/sn,ro=re*sf/Math.pow(Math.tan(Math.PI*.25+olat*.5),sn);
+  const ra=re*sf/Math.pow(Math.tan(Math.PI*.25+lat*D*.5),sn);let th=lon*D-olon;if(th>Math.PI)th-=2*Math.PI;if(th<-Math.PI)th+=2*Math.PI;th*=sn;
+  return {nx:Math.floor(ra*Math.sin(th)+XO+.5),ny:Math.floor(ro-ra*Math.cos(th)+YO+.5)};}
+const DIR=['북','북북동','북동','동북동','동','동남동','남동','남남동','남','남남서','남서','서남서','서','서북서','북서','북북서'];
+let wx=null;
+async function loadWx(){
+  const it=items.find(x=>x.key)||items[0];const lat=it?it.lat:35.2818,lng=it?it.lng:127.2920;const g=grid(lat,lng);
+  const d=new Date(Date.now()-40*60000);const bd=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`,bt=String(d.getHours()).padStart(2,'0')+'00';
+  const url=`https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst?serviceKey=${KMA_KEY}&pageNo=1&numOfRows=10&dataType=JSON&base_date=${bd}&base_time=${bt}&nx=${g.nx}&ny=${g.ny}`;
+  try{const r=await fetch(url);const j=await r.json();const o={};(j.response.body.items.item||[]).forEach(x=>o[x.category]=x.obsrValue);
+    if(o.T1H===undefined)throw 0;
+    wx={t:o.T1H,reh:o.REH,vec:+o.VEC,wsd:o.WSD,rn1:o.RN1,time:bt.slice(0,2)+':00',where:it?'요구조자 위치':'곡성읍',auto:true};
+  }catch(e){wx=null;}
+  drawWx();
+}
+function wxText(){const m=inc.wxManual;
+  if(m&&(m.dir||m.wsd||m.reh))return `${m.dir?m.dir+'풍 ':''}${m.wsd?m.wsd+'m/s ':''}${m.reh?'· 습도 '+m.reh+'% ':''}(직접 입력)`;
+  if(!wx)return '기상 자동 불러오기 실패 — 개요 화면에서 직접 입력';
+  return `${wx.t}℃ · 습도 ${wx.reh}% · ${DIR[Math.round(wx.vec/22.5)%16]}풍 ${wx.wsd}m/s (${wx.where}, ${wx.time} 기상청)`;}
+function drawWx(){$('wxbar').textContent='☁ '+wxText();if($('incView').style.display!=='none')drawInc();}
+setInterval(loadWx,600000);
+const STAGES=['긴급구조통제단 가동','대응 1단계','대응 2단계','대응 3단계','산불 1단계','산불 2단계','산불 3단계','상황 종료'];
+function crewStat(){const act=Object.values(crewData).filter(v=>v&&Date.now()-(v.t||0)<600000);
+  const cars=new Set(act.map(v=>v.car).filter(Boolean).filter(c=>c!=='도보'));return {n:act.length,cars:cars.size,list:act};}
+function drawInc(){
+  const T=Object.entries(tl).map(([k,v])=>({k,...v})).sort((a,b)=>(a.t||0)-(b.t||0));
+  const E=Object.entries(ev).map(([k,v])=>({k,...v}));
+  const cs=crewStat();const evSum=E.reduce((s,x)=>s+(+x.count||0),0);
+  $('incSheet').innerHTML=`
+   <div class="sh-title">${H(inc.title||'(사고명을 입력하세요)')}</div>
+   <div class="sh-sub">${inc.start?H(md(inc.start))+' '+H(hm(inc.start))+' 최초 신고':''}${inc.place?' · '+H(inc.place):''}${inc.type?' · '+H(inc.type):''}</div>
+   <div class="sh-box">
+     <div>※ 기상: ${H(wxText())}</div>
+     <div>※ 대응단계: <b style="color:#d7261e">${H(inc.stage||'-')}</b></div>
+     ${inc.cause?`<div>※ 원인(추정): ${H(inc.cause)}</div>`:''}
+     <div>※ 동원(대원 공유 기준): 인원 ${cs.n}명 / 차량 ${cs.cars}대${inc.extra?' · '+H(inc.extra):''}</div>
+     ${inc.result?`<div style="color:#d7261e;font-weight:700">※ 대응 결과: ${H(inc.result)}</div>`:''}
+   </div>
+   <div class="sh-h">주요 소방활동</div>
+   <ul class="sh-tl">${T.length?T.map(x=>`<li><b>${H(hm(x.t))}</b> ${H(x.text)}<button class="x" data-tl="${x.k}">×</button></li>`).join(''):'<li style="color:#888">기록 없음</li>'}</ul>
+   ${E.length?`<div class="sh-h">대피 현황 (계 ${evSum}명)</div><table class="sh-ev"><tr><th>구분</th>${E.map(x=>`<th>${H(x.name)}<button class="x" data-ev="${x.k}">×</button></th>`).join('')}</tr><tr><td>대피인원</td>${E.map(x=>`<td>${H(x.count)}명<br><small>(${H(x.place||'-')})</small></td>`).join('')}</tr></table>`:''}
+   <div id="incMap" class="sh-map"></div>`;
+  document.querySelectorAll('[data-tl]').forEach(b=>b.onclick=()=>{if(confirm('이 기록을 지울까요?'))remove(ref(incDb,'incident/timeline/'+b.dataset.tl));});
+  document.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{if(confirm('이 대피 항목을 지울까요?'))remove(ref(incDb,'incident/evac/'+b.dataset.ev));});
+  // 정적 지도
+  try{const pts=[...items.map(x=>({lat:x.lat,lng:x.lng,txt:'요구조자'})),...cs.list.map(v=>({lat:v.lat,lng:v.lng,txt:v.name}))];
+    const c=pts[0]||{lat:35.2818,lng:127.2920};
+    new kakao.maps.StaticMap($('incMap'),{center:new kakao.maps.LatLng(c.lat,c.lng),level:pts.length?5:8,marker:pts.slice(0,5).map(p=>({position:new kakao.maps.LatLng(p.lat,p.lng),text:p.txt}))});
+  }catch(e){}
+  ['title','place','type','cause','extra','result'].forEach(k=>{const el=$('i_'+k);if(el&&document.activeElement!==el)el.value=inc[k]||'';});
+  const m=inc.wxManual||{};['dir','wsd','reh'].forEach(k=>{const el=$('w_'+k);if(el&&document.activeElement!==el)el.value=m[k]||'';});
+}
+function incStart(db){incDb=db;
+  incOff.push(onValue(ref(db,'incident/info'),s=>{inc=s.val()||{};drawWx();drawInc();}));
+  incOff.push(onValue(ref(db,'incident/timeline'),s=>{tl=s.val()||{};drawInc();}));
+  incOff.push(onValue(ref(db,'incident/evac'),s=>{ev=s.val()||{};drawInc();}));
+  loadWx();}
+function incStop(){incOff.forEach(f=>f());incOff=[];incDb=null;inc={};tl={};ev={};}
+$('modeBtn').onclick=()=>{const on=$('incView').style.display==='none';$('incView').style.display=on?'grid':'none';$('modeBtn').textContent=on?'지도 보기':'상황 개요';if(on)drawInc();};
+const need=()=>{if(!incDb){alert('먼저 공용 계정으로 로그인해 주세요.');return false;}return true;};
+$('i_save').onclick=()=>{if(!need())return;const o={};['title','place','type','cause','extra','result'].forEach(k=>{const v=$('i_'+k).value.trim().slice(0,60);if(v)o[k]=v;});
+  if(inc.start)o.start=inc.start;else o.start=serverTimestamp();if(inc.stage)o.stage=inc.stage;
+  const w={};['dir','wsd','reh'].forEach(k=>{const v=$('w_'+k).value.trim().slice(0,10);if(v)w[k]=v;});if(Object.keys(w).length)o.wxManual=w;
+  set(ref(incDb,'incident/info'),o).then(()=>{$('i_ok').textContent='저장됨 '+hm(Date.now());}).catch(()=>alert('저장 권한이 없습니다'));};
+$('t_add').onclick=()=>{if(!need())return;const v=$('t_txt').value.trim().slice(0,80);if(!v)return;push(ref(incDb,'incident/timeline'),{t:serverTimestamp(),text:v}).then(()=>$('t_txt').value='');};
+$('t_txt').addEventListener('keydown',e=>{if(e.key==='Enter')$('t_add').click();});
+$('stages').innerHTML=STAGES.map(s=>`<button class="g st" data-s="${s}">${s}</button>`).join('');
+document.querySelectorAll('.st').forEach(b=>b.onclick=()=>{if(!need())return;const s=b.dataset.s;
+  set(ref(incDb,'incident/info/stage'),s);push(ref(incDb,'incident/timeline'),{t:serverTimestamp(),text:s==='상황 종료'?'상황 종료':s+' 발령'});});
+$('e_add').onclick=()=>{if(!need())return;const n=$('e_name').value.trim().slice(0,20),c=parseInt($('e_cnt').value,10),p=$('e_place').value.trim().slice(0,20);
+  if(!n||!(c>=0))return alert('마을명과 인원을 입력해 주세요.');const o={name:n,count:c};if(p)o.place=p;push(ref(incDb,'incident/evac'),o).then(()=>{$('e_name').value='';$('e_cnt').value='';$('e_place').value='';});};
+$('i_new').onclick=()=>{if(!need())return;if(!confirm('현재 개요·타임라인·대피 기록을 모두 지우고 새 사고를 시작할까요?\n(요구조자·대원 위치는 그대로 둡니다)'))return;
+  remove(ref(incDb,'incident')).then(()=>set(ref(incDb,'incident/info'),{start:serverTimestamp(),stage:'-'}));};
+$('i_print').onclick=()=>{drawInc();setTimeout(()=>window.print(),600);};
+
+if(window.kakao&&kakao.maps){kakao.maps.load(()=>{init();fromUrl();startFb();loadWx();});}else{$('map').innerHTML='<p style="padding:20px">카카오 지도를 불러오지 못했어요. 등록한 주소(https://tlsah0001-sketch.github.io)에서 열었는지 확인해 주세요.</p>';}
 }
 </script>
 </body>
